@@ -73,6 +73,34 @@ converted file as one line, so ``git blame`` shows a single author for it.
 To inspect individual line authors, run ``git blame <revision> -- <path>``
 at the revision before conversion while the file still has LF or CRLF endings.
 
+Alternative: .git-blame-ignore-revs
+-----------------------------------
+
+Since version 2.23, Git can skip chosen commits when it assigns blame. If you
+reformat the whole repository in one ordinary commit, you can list the full
+hash of that commit in a ``.git-blame-ignore-revs`` file at the root of the
+repository:
+
+.. code::
+
+    # Reformat according to .editorconfig
+    1234567890abcdef1234567890abcdef12345678
+
+Then tell ``git blame`` to read the file:
+
+.. code:: sh
+
+    git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+GitHub's blame view reads a file with that name automatically. On the command
+line, every clone has to set the option itself, and tools that don't read the
+file show the reformatting commit as the author of each reformatted line.
+
+Consider that approach first, because it keeps the reformatting in one commit
+that carries your own name. Use this tool when ``git blame`` should show the
+original authors everywhere without any configuration, and you accept one
+extra commit for each original commit whose lines are reformatted.
+
 Developing
 ----------
 
