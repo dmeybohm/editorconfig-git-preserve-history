@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock
@@ -59,6 +60,8 @@ def test_cr_conversion_across_commits(tmpdir, monkeypatch):
 
 def test_blame_after_formatting(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('GIT_CONFIG_GLOBAL', os.devnull)
+    monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', '1')
 
     def git(*args):
         return subprocess.check_output(['git', *args])
