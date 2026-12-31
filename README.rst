@@ -21,7 +21,7 @@ files.
 Installation
 ------------
 
-Python 3.5 or later is required. On macOS, you can install `homebrew` first and then:
+Python 3.11 or later is required. On macOS, you can install `homebrew` first and then:
 
 .. code:: sh
 
@@ -84,11 +84,11 @@ Then activate the environment and install the requirements from the `requirement
     . venv/bin/activate
     pip install -r requirements.txt
 
-Be sure to run the tests with nosetests before issuing a PR:
+Run the tests with pytest before issuing a PR:
 
 .. code:: sh
 
-    nosetests
+    python -m pytest
 
 You can also run `mypy`, the Python static analyzer, to check for typing errors:
 

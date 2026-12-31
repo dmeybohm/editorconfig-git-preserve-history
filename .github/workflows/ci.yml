@@ -1,0 +1,31 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -r requirements.txt -e .
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Check types
+        if: matrix.python-version == '3.12'
+        run: python -m mypy --ignore-missing-imports -p editorconfig_git_preserve_history
+      - name: Test formatting a historical checkout
+        run: sh .github/scripts/clone-test.sh
