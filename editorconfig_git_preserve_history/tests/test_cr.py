@@ -69,13 +69,13 @@ def test_blame_after_formatting(tmp_path, monkeypatch):
     cr_path = tmp_path / 'cr-sample'
     (tmp_path / '.editorconfig').write_text(
         'root = true\n[*]\ntrim_trailing_whitespace = true\n[cr-sample]\nend_of_line = cr\n')
-    path.write_bytes(b'a\r \n')
+    path.write_bytes(b'header\na\r \n')
     cr_path.write_bytes(b'a\n')
     git('add', '.')
     git('commit', '-qm', 'First lines', '--date=2020-01-01T00:00:00Z')
     git('config', 'user.name', 'Second')
     git('config', 'user.email', 'second@example.org')
-    path.write_bytes(b'a\r \nb \n')
+    path.write_bytes(b'header\na\r \nb \n')
     cr_path.write_bytes(b'a\nb\n')
     git('commit', '-qam', 'Second lines', '--date=2020-01-02T00:00:00Z')
     before = git('rev-parse', 'HEAD').decode().strip()
@@ -84,8 +84,8 @@ def test_blame_after_formatting(tmp_path, monkeypatch):
 
     assert git('log', '--reverse', '--format=%an', before + '..HEAD').splitlines() == [
         b'First', b'Second']
-    assert git('show', 'HEAD~1:sample') == b'a\r\nb \n'
-    assert path.read_bytes() == b'a\r\nb\n'
+    assert git('show', 'HEAD~1:sample') == b'header\na\r\nb \n'
+    assert path.read_bytes() == b'header\na\r\nb\n'
     assert cr_path.read_bytes() == b'a\rb\r'
     blame = git('blame', '--line-porcelain', 'cr-sample').split(b'\n')
     assert [line for line in blame if line.startswith(b'author ')] == [b'author Second']

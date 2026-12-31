@@ -13,14 +13,18 @@ from .replace import format_lines, FILE_ENCODING
 changes_by_commit = {}  # type: ChangesByCommit
 
 
-def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[bytes]):
+def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[bytes]) -> bool:
+    """Store changed line numbers and report whether the source contains a bare CR."""
     blame = run(['git', 'blame', change_file], encoding=FILE_ENCODING)
     # Git starts a new blame record only after LF, even in mixed-ending files.
+    has_bare_cr = False
     blame_index = 0
     for line_number, old_line in enumerate(old_lines):
         line = blame[blame_index]
         if old_line.endswith(b'\n'):
             blame_index += 1
+        elif old_line.endswith(b'\r'):
+            has_bare_cr = True
         if old_line == new_lines[line_number]:
             continue
         match = re.match(r'^(\S+)', line)
@@ -31,6 +35,7 @@ def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[byte
         if commit not in changes_by_commit:
             changes_by_commit[commit] = Change()
         changes_by_commit[commit].add_change(change_file, line_number)
+    return has_bare_cr
 
 
 def generate_changes(editorconfig: dict, abspath: str, relpath: str) -> tuple[list[bytes], list[bytes]] | None:
@@ -39,8 +44,8 @@ def generate_changes(editorconfig: dict, abspath: str, relpath: str) -> tuple[li
     if old_lines == new_lines:
         return None
     print("Changing " + relpath)
-    store_changes(abspath, old_lines, new_lines)
-    if editorconfig.get('end_of_line') == 'cr' or any(line.endswith(b'\r') for line in old_lines):
+    has_bare_cr = store_changes(abspath, old_lines, new_lines)
+    if editorconfig.get('end_of_line') == 'cr' or has_bare_cr:
         return old_lines, new_lines
     return None
 
