@@ -2,6 +2,7 @@
 import os
 import re
 import sys
+from enum import Enum, auto
 
 from editorconfig import get_properties, EditorConfigError
 
@@ -13,18 +14,28 @@ from .replace import format_lines, FILE_ENCODING
 changes_by_commit = {}  # type: ChangesByCommit
 
 
-def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[bytes]) -> bool:
-    """Store changed line numbers and report whether the source contains a bare CR."""
+class LineBoundaries(Enum):
+    """
+    Whether a file still splits into the same lines once only some of them are formatted.
+    """
+    STABLE = auto()
+    MAY_SHIFT = auto()
+
+
+def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[bytes]) -> LineBoundaries:
+    """
+    Store changed line numbers and report how the file's line boundaries hold up.
+    """
     blame = run(['git', 'blame', change_file], encoding=FILE_ENCODING)
     # Git starts a new blame record only after LF, even in mixed-ending files.
-    has_bare_cr = False
+    boundaries = LineBoundaries.STABLE
     blame_index = 0
     for line_number, old_line in enumerate(old_lines):
         line = blame[blame_index]
         if old_line.endswith(b'\n'):
             blame_index += 1
-        elif old_line.endswith(b'\r'):
-            has_bare_cr = True
+        if old_line.endswith(b'\r') or new_lines[line_number].endswith(b'\r'):
+            boundaries = LineBoundaries.MAY_SHIFT
         if old_line == new_lines[line_number]:
             continue
         match = re.match(r'^(\S+)', line)
@@ -35,7 +46,7 @@ def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[byte
         if commit not in changes_by_commit:
             changes_by_commit[commit] = Change()
         changes_by_commit[commit].add_change(change_file, line_number)
-    return has_bare_cr
+    return boundaries
 
 
 def generate_changes(editorconfig: dict, abspath: str, relpath: str) -> tuple[list[bytes], list[bytes]] | None:
@@ -44,8 +55,7 @@ def generate_changes(editorconfig: dict, abspath: str, relpath: str) -> tuple[li
     if old_lines == new_lines:
         return None
     print("Changing " + relpath)
-    has_bare_cr = store_changes(abspath, old_lines, new_lines)
-    if editorconfig.get('end_of_line') == 'cr' or has_bare_cr:
+    if store_changes(abspath, old_lines, new_lines) is LineBoundaries.MAY_SHIFT:
         return old_lines, new_lines
     return None
 

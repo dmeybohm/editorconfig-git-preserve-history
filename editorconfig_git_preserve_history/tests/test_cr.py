@@ -28,9 +28,11 @@ def test_cr_blame_uses_git_line_boundaries(monkeypatch):
     changes = {}
     monkeypatch.setattr(main, 'changes_by_commit', changes)
     monkeypatch.setattr(main, 'run', Mock(return_value=['first ...', 'second ...']))
-    main.store_changes('sample', [b'a\r', b'b\n', b'c\n'], [b'a\n', b'b\n', b'c\r'])
+    boundaries = main.store_changes('sample', [b'a\r', b'b\n', b'c\n'], [b'a\n', b'b\n', b'c\r'])
+    assert boundaries is main.LineBoundaries.MAY_SHIFT
     assert changes['first'].line_numbers_for_file('sample') == {0: True}
     assert changes['second'].line_numbers_for_file('sample') == {2: True}
+    assert main.store_changes('sample', [b'a \n'], [b'a\n']) is main.LineBoundaries.STABLE
 
 
 def test_cr_conversion_across_commits(tmpdir, monkeypatch):
