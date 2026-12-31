@@ -12,7 +12,7 @@ FILE_ENCODING = 'latin1'
 
 def replace_editorconfig(editorconfig: dict, file_path: str,
                          lines_to_change: Dict[int, bool] = {}) -> Tuple[bytes, bytes]:
-    end_of_line = editorconfig.get('end_of_line')
+    end_of_line = editorconfig.get('end_of_line', '')
     trim_trailing_whitespace = editorconfig.get('trim_trailing_whitespace') in (True, 'true')
     insert_final_newline = editorconfig.get('insert_final_newline') in (True, 'true')
 

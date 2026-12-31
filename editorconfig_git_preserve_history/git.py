@@ -43,16 +43,23 @@ class GitCommitInfo:
         run(args + files)
 
 
+def _match_log_field(pattern: str, commit_log: str) -> str:
+    match = re.search(pattern, commit_log, re.M)
+    if match is None:
+        raise AttributeError("Missing commit log field matching {!r}".format(pattern))
+    return match.group(1)
+
+
 def match_commit(commit_log: str) -> str:
-    return re.search(r'^commit (\S+)', commit_log, re.M).group(1)
+    return _match_log_field(r'^commit (\S+)', commit_log)
 
 
 def match_author(commit_log: str) -> str:
-    return re.search(r'^Author: (.+)', commit_log, re.M).group(1)
+    return _match_log_field(r'^Author: (.+)', commit_log)
 
 
 def match_date(commit_log: str) -> str:
-    return re.search(r"^Date: \s*(.*)$", commit_log, re.M).group(1)
+    return _match_log_field(r"^Date: \s*(.*)$", commit_log)
 
 
 def match_message(commit_log: str) -> str:
