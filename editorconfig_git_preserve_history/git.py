@@ -1,4 +1,5 @@
 import re
+import subprocess
 from typing import List
 from .util import run
 
@@ -32,6 +33,9 @@ class GitCommitInfo:
         return GitCommitInfo(commit, author, date, message)
 
     def impersonate_and_write_commit(self, files: List[str]) -> None:
+        # Git's own line ending conversion can leave it with nothing to commit.
+        if run(['git', 'diff', '--name-only', '--'] + files) == ['']:
+            return
         print("Overwriting " + self.commit + " (Impersonating " +
               self.author + ")")
         impersonator_email = run(['git', 'config', 'user.email'])[0]
@@ -81,4 +85,10 @@ def has_changes() -> bool:
 
 
 def list_text_files() -> List[str]:
-    return run(['git', 'grep', '-I', '-l', '.'])
+    try:
+        return run(['git', 'grep', '-I', '-l', '.'])
+    except subprocess.CalledProcessError as error:
+        # git grep exits with 1 when no file matches.
+        if error.returncode == 1:
+            return []
+        raise

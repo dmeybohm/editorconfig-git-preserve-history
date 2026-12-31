@@ -1,5 +1,7 @@
 import unittest
 import os
+import subprocess
+import sys
 from editorconfig_git_preserve_history.util import run, get_contents, get_lines
 
 
@@ -22,6 +24,10 @@ class UtilTest(unittest.TestCase):
         files = run(['ls'])
         self.assertIsNotNone(files)
         self.assertGreater(len(files), 0)
+
+    def test_run_raises_on_failure(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            run([sys.executable, '-c', 'import sys; sys.exit(3)'])
 
 
 if __name__ == "__main__":
