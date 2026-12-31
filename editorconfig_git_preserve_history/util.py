@@ -6,6 +6,8 @@ from typing import List, AnyStr
 def run(cmd: List[str], encoding: str = None) -> List[str]:
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     output = proc.communicate()[0]
+    if proc.returncode != 0:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
     if encoding is None:
         encoding = locale.getpreferredencoding()
     output_str = output.decode(encoding)
