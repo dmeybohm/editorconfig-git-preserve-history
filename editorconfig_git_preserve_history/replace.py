@@ -1,6 +1,5 @@
 import re
-import tempfile
-from typing import Dict, Tuple, AnyStr
+from typing import Dict, List, Tuple
 
 from .util import get_contents_binary
 
@@ -12,6 +11,13 @@ FILE_ENCODING = 'latin1'
 
 def replace_editorconfig(editorconfig: dict, file_path: str,
                          lines_to_change: Dict[int, bool] = {}) -> Tuple[bytes, bytes]:
+    original = get_contents_binary(file_path)
+    lines = original.splitlines(keepends=True)
+    return original, b''.join(format_lines(editorconfig, lines, lines_to_change))
+
+
+def format_lines(editorconfig: dict, lines: List[bytes],
+                 lines_to_change: Dict[int, bool] = {}) -> List[bytes]:
     end_of_line = editorconfig.get('end_of_line', '')
     trim_trailing_whitespace = editorconfig.get('trim_trailing_whitespace') in (True, 'true')
     insert_final_newline = editorconfig.get('insert_final_newline') in (True, 'true')
@@ -21,35 +27,29 @@ def replace_editorconfig(editorconfig: dict, file_path: str,
         indent_style = editorconfig['indent_style']
     eol = {'lf': '\n', 'crlf': '\r\n', 'cr': '\r'}.get(end_of_line)
 
-    old_contents = get_contents_binary(file_path)
-    lines = old_contents.splitlines(keepends=True)
-    with tempfile.TemporaryFile(mode='w+b') as tmp:
-        last_line = len(lines) - 1
-        for line_number, orig_line in enumerate(lines):
-            text = orig_line.decode(FILE_ENCODING)
-            modified_line = text.rstrip('\r\n')
-            ending = text[len(modified_line):]
-            if trim_trailing_whitespace and (ending or insert_final_newline):
-                modified_line = modified_line.rstrip(' \t')
+    result = []
+    last_line = len(lines) - 1
+    for line_number, orig_line in enumerate(lines):
+        if lines_to_change and line_number not in lines_to_change:
+            result.append(orig_line)
+            continue
+        text = orig_line.decode(FILE_ENCODING)
+        modified_line = text.rstrip('\r\n')
+        ending = text[len(modified_line):]
+        if trim_trailing_whitespace and (ending or insert_final_newline):
+            modified_line = modified_line.rstrip(' \t')
 
-            # Handle spaces vs tabs:
-            if indent_style == 'tab':
-                modified_line = expand_to_tabs(editorconfig, modified_line)
-            elif indent_style == 'space':
-                modified_line = expand_to_spaces(editorconfig, modified_line)
+        # Handle spaces vs tabs:
+        if indent_style == 'tab':
+            modified_line = expand_to_tabs(editorconfig, modified_line)
+        elif indent_style == 'space':
+            modified_line = expand_to_spaces(editorconfig, modified_line)
 
-            if ending or (line_number == last_line and insert_final_newline):
-                modified_line += eol or ending or '\n'
+        if ending or (line_number == last_line and insert_final_newline):
+            modified_line += eol or ending or '\n'
 
-            # Write either the modified line or the original line:
-            if not lines_to_change or line_number in lines_to_change:
-                tmp.write(modified_line.encode(FILE_ENCODING))
-            else:
-                tmp.write(orig_line)
-
-        tmp.seek(0, 0)
-        new_contents = tmp.read()  # type: bytes
-        return old_contents, new_contents
+        result.append(modified_line.encode(FILE_ENCODING))
+    return result
 
 
 def expand_to_spaces(editorconfig: dict, modified_line: str) -> str:

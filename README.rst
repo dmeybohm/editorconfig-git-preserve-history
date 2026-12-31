@@ -68,6 +68,11 @@ your project, but preserve the original authorship.
 This way, if you do `git blame` you will still see the original author
 of each line, but the whitespace will also be updated.
 
+Git counts lines by LF. With ``end_of_line = cr``, Git sees the entire
+converted file as one line, so ``git blame`` shows a single author for it.
+To inspect individual line authors, run ``git blame <revision> -- <path>``
+at the revision before conversion while the file still has LF or CRLF endings.
+
 Developing
 ----------
 
