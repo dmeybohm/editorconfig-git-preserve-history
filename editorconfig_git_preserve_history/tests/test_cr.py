@@ -40,6 +40,7 @@ def test_cr_conversion_across_commits(tmpdir, monkeypatch):
     path = Path(str(tmpdir)) / 'sample.txt'
     path.write_bytes(b'a\n\nb\r\n')
     monkeypatch.setattr(main, 'changes_by_commit', {})
+    monkeypatch.setattr(main.git, 'current_branch', lambda: 'feature')
     monkeypatch.setattr(main.git, 'has_changes', lambda: False)
     monkeypatch.setattr(main.git, 'list_text_files', lambda: [str(path)])
     monkeypatch.setattr(main, 'get_properties', lambda p: {'end_of_line': 'cr'})
@@ -67,6 +68,9 @@ def test_blame_after_formatting(tmp_path, monkeypatch):
         return subprocess.check_output(['git', *args])
 
     git('init', '-q')
+    # The tool refuses to run on master/main, and the initial branch name
+    # depends on the user's git configuration.
+    git('symbolic-ref', 'HEAD', 'refs/heads/feature')
     git('config', 'user.name', 'First')
     git('config', 'user.email', 'first@example.org')
     git('config', 'core.autocrlf', 'false')

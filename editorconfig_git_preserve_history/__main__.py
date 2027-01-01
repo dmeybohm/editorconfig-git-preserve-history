@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import os
 import re
 import sys
@@ -60,7 +61,35 @@ def generate_changes(editorconfig: dict, abspath: str, relpath: str) -> tuple[li
     return None
 
 
-def find_and_write_commits():
+# The reformatting commits are meant to be reviewed as a pull request from a
+# separate branch, so refuse to write them directly onto the main branch.
+MAIN_BRANCHES = ('master', 'main')
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog='editorconfig-git-preserve-history',
+        description='Reformat the files in this repository according to '
+                    '.editorconfig, writing one commit per original commit '
+                    'so that git blame keeps the original authorship.')
+    parser.add_argument(
+        '--force-run-on-main-branch', '--force-run-on-master',
+        action='store_true',
+        help='run even on the master/main branch; this only bypasses the '
+             'branch check, the working tree must still be pristine')
+    return parser.parse_args(argv)
+
+
+def find_and_write_commits(force_run_on_main_branch: bool = False):
+    branch = git.current_branch()
+    if branch in MAIN_BRANCHES and not force_run_on_main_branch:
+        print("Refusing to run on the '{}' branch.".format(branch),
+              file=sys.stderr)
+        print("Create a separate branch for the reformatting commits and "
+              "run there, or pass --force-run-on-main-branch "
+              "(alias --force-run-on-master) to run on '{}' anyway."
+              .format(branch), file=sys.stderr)
+        sys.exit(1)
     if git.has_changes():
         print("You have modified files!\n\n")
         print("Only run this script on a pristine tree.")
@@ -101,5 +130,11 @@ def find_and_write_commits():
         gitinfo.impersonate_and_write_commit(change.files())
 
 
+def main(argv: list[str] | None = None):
+    args = parse_args(argv)
+    find_and_write_commits(
+        force_run_on_main_branch=args.force_run_on_main_branch)
+
+
 if __name__ == "__main__":
-    find_and_write_commits()
+    main()

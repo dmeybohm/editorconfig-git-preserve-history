@@ -45,6 +45,11 @@ Running
 
     editorconfig-git-preserve-history
 
+Run it on a separate branch, so the reformatting commits can be reviewed as a
+pull request. The script refuses to run on the ``master`` or ``main`` branch;
+pass ``--force-run-on-main-branch`` (alias ``--force-run-on-master``) to run
+there anyway.
+
 The script will write commits into your current branch that reformat according
 to the `.editorconfig` that applies to each file in your repository. It will
 also add "Impersonator:" and "Original-Commit:" lines to the commit message of each
