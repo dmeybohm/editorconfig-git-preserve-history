@@ -72,6 +72,18 @@ def match_message(commit_log: str) -> str:
     return commit_log
 
 
+def current_branch() -> str | None:
+    """Return the name of the current branch, or None for a detached HEAD."""
+    try:
+        return run(['git', 'symbolic-ref', '--quiet', '--short', 'HEAD'])[0]
+    except subprocess.CalledProcessError as error:
+        # symbolic-ref exits with 1 when HEAD is detached. Anything else
+        # (for example, not being in a repository) is a real error.
+        if error.returncode == 1:
+            return None
+        raise
+
+
 def has_changes() -> bool:
     lines = run(['git', 'status', '--porcelain'])
     for line in lines:
