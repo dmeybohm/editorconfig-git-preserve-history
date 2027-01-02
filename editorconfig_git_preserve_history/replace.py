@@ -1,6 +1,8 @@
 import re
 from typing import Dict, List, Tuple
 
+from editorconfig import EditorConfigError
+
 from .util import get_contents_binary
 
 
@@ -68,9 +70,19 @@ def get_indent_sizes(editorconfig: dict) -> Tuple[int, int]:
     return indent_size, tab_size
 
 
+def _positive_size(name: str, value: str | int) -> int:
+    try:
+        size = int(value)
+    except ValueError:
+        size = 0
+    if size <= 0:
+        raise EditorConfigError(f'{name} must be a positive integer, got {value!r}')
+    return size
+
+
 def get_tab_size(editorconfig: dict, no_recurse: bool = False) -> int:
     if 'tab_width' in editorconfig:
-        tab_size = int(editorconfig['tab_width'])
+        tab_size = _positive_size('tab_width', editorconfig['tab_width'])
     else:
         if no_recurse:
             tab_size = 4
@@ -86,7 +98,7 @@ def get_indent_size(editorconfig: dict) -> int:
         if indent_size == 'tab':
             indent_size = get_tab_size(editorconfig, no_recurse=True)
         else:
-            indent_size = int(indent_size)
+            indent_size = _positive_size('indent_size', indent_size)
     return indent_size
 
 
