@@ -5,6 +5,7 @@ import unittest
 import pytest
 
 import editorconfig_git_preserve_history.git as git
+from editorconfig_git_preserve_history import __main__ as main
 
 test_commit = """commit 9471e20cebc84f5931c77eb2bf6c8eb004ed2305
 Author: A User <user@example.org>
@@ -90,6 +91,56 @@ def test_commit_skipped_when_git_sees_no_change(repo):
     info = git.GitCommitInfo('abc', 'A User <user@example.org>', '2020-01-01T00:00:00Z', 'Message')
     info.impersonate_and_write_commit(['sample'])
     assert run_git('rev-parse', 'HEAD') == head
+
+
+@pytest.mark.parametrize('bad_config, detail', [
+    (b'invalid line\n', 'invalid line'),
+    (b'#\xff\n', 'utf-8'),
+    (b'indent_size = bad\n', 'indent_size'),
+    (b'indent_size = 0\n', 'indent_size'),
+    (b'tab_width = -2\n', 'tab_width'),
+])
+def test_config_error_aborts_before_any_commit(repo, bad_config, detail):
+    (repo / '.editorconfig').write_bytes(
+        b'root = true\n[*]\ntrim_trailing_whitespace = true\n')
+    (repo / 'z').mkdir()
+    (repo / 'z' / '.editorconfig').write_bytes(b'[*.txt]\nindent_style = space\n' + bad_config)
+    (repo / 'z' / 'last.txt').write_bytes(b'\tlast\n')
+    run_git('add', '.')
+    head = commit_sample(repo, b'first  \n')
+
+    with pytest.raises(SystemExit) as error:
+        main.find_and_write_commits()
+
+    message = str(error.value)
+    assert '.editorconfig' in message and 'z/' in message.replace('\\', '/')
+    assert detail in message
+    assert run_git('rev-parse', 'HEAD') == head
+    assert run_git('status', '--porcelain') == b''
+    assert not main.changes_by_commit
+
+
+def test_uncommitted_line_after_clean_tree_check(repo, monkeypatch):
+    (repo / '.editorconfig').write_bytes(
+        b'root = true\n[*]\ntrim_trailing_whitespace = true\n')
+    run_git('add', '.editorconfig')
+    head = commit_sample(repo, b'first  \n')
+    has_changes = git.has_changes
+
+    def edit_after_check():
+        dirty = has_changes()
+        (repo / 'sample').write_bytes(b'first  \nsecond  \n')
+        return dirty
+
+    monkeypatch.setattr(git, 'has_changes', edit_after_check)
+    with pytest.raises(SystemExit) as error:
+        main.find_and_write_commits()
+
+    assert 'sample:2' in str(error.value)
+    assert 'uncommitted' in str(error.value)
+    assert run_git('rev-parse', 'HEAD') == head
+    assert (repo / 'sample').read_bytes() == b'first  \nsecond  \n'
+    assert not main.changes_by_commit
 
 
 if __name__ == "__main__":
