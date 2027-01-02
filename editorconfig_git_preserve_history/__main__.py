@@ -43,6 +43,9 @@ def store_changes(change_file: str, old_lines: list[bytes], new_lines: list[byte
             print("Bad match:" + str(len(line)))
             raise RuntimeError("Bad match in git blame")
         commit = match.group()
+        if re.fullmatch(r'\^?0+', commit):
+            sys.exit(f'{change_file}:{line_number + 1}: git blame found an uncommitted line. '
+                     'Commit or stash your changes and retry.')
         if commit not in changes_by_commit:
             changes_by_commit[commit] = Change()
         changes_by_commit[commit].add_change(change_file, line_number)
@@ -55,9 +58,7 @@ def generate_changes(editorconfig: dict, abspath: str, relpath: str) -> tuple[li
     if old_lines == new_lines:
         return None
     print("Changing " + relpath)
-    if store_changes(abspath, old_lines, new_lines) is LineBoundaries.MAY_SHIFT:
-        return old_lines, new_lines
-    return None
+    return old_lines, new_lines
 
 
 def find_and_write_commits():
@@ -66,20 +67,27 @@ def find_and_write_commits():
         print("Only run this script on a pristine tree.")
         sys.exit(1)
     file_lines = {}
-    for change_file in git.list_text_files():
-        if len(change_file) == 0:
-            continue
-        try:
+    file_configs = {}
+    try:
+        for change_file in git.list_text_files():
+            if not change_file:
+                continue
             abspath = os.path.abspath(change_file)
-            editorconfig = get_properties(abspath)
-            lines = generate_changes(editorconfig, abspath, change_file)
-            if lines is not None:
+            try:
+                editorconfig = get_properties(abspath)
+                lines = generate_changes(editorconfig, abspath, change_file)
+            except (EditorConfigError, UnicodeDecodeError) as error:
+                sys.exit(f'Invalid .editorconfig for {change_file}: {error}')
+            if lines is None:
+                continue
+            if store_changes(abspath, *lines) is LineBoundaries.MAY_SHIFT:
                 file_lines[abspath] = lines
-        except EditorConfigError:
-            print("Error occurred while getting EditorConfig properties")
-    # Generate the commits:
-    changes_sorted = Change.sort_by_date(changes_by_commit)
-    changes_by_commit.clear() # save memory
+            else:
+                # Reuse the validated settings when writing each commit.
+                file_configs[abspath] = editorconfig
+        changes_sorted = Change.sort_by_date(changes_by_commit)
+    finally:
+        changes_by_commit.clear()
     for commit, gitinfo, change in changes_sorted:
         for change_file in change.files():
             line_numbers = change.line_numbers_for_file(change_file)
@@ -91,7 +99,7 @@ def find_and_write_commits():
                     current[index] = target[index]
             else:
                 source = get_contents_binary(change_file).splitlines(keepends=True)
-                current = format_lines(get_properties(change_file), source, line_numbers)
+                current = format_lines(file_configs[change_file], source, line_numbers)
             with open(change_file, 'wb') as f:
                 try:
                     f.writelines(current)
